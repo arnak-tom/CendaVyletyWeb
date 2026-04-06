@@ -17,23 +17,43 @@ export class Administration
             return Administration.#instance;
         }
 
+        this.#initMemberWhisperer();
+
+        this.#initRoutePointWhisperer();
+
+        this.#initRestaurantEditor();
+
+        this.#initStoryEditor();
+
+        Administration.#instance = this;
+    }
+
+    async #initMemberWhisperer()
+    {
         this.journeyMemberWhisperer = new Whisperer("journey-members", "journeyMember", "journeyMemberSuggestions", "journeyMemberSelected");
 
-        this.journeyMemberWhisperer.loadData();
+        await this.journeyMemberWhisperer.loadData();
+    }
 
+    async #initRoutePointWhisperer()
+    {
         this.routePointWhisperer = new Whisperer("route-points", "journeyRoutePoint", "journeyRoutePointSuggestions", "journeyRoutePointsSelected");
 
-        this.routePointWhisperer.loadData();
+        await this.routePointWhisperer.loadData();
+    }
 
+    #initRestaurantEditor()
+    {
         this.restaurantEditor = new RichTextEditor("rich-text-editor-restaurant");
 
         this.restaurantEditor.setContent("<p>Kdepak jsme se občerstvili?</p>");
+    }
 
+    #initStoryEditor()
+    {
         this.storyEditor = new RichTextEditor("rich-text-editor-story");
 
         this.storyEditor.setContent("<p>Jak to šlo?</p>");
-
-        Administration.#instance = this;
     }
 
     // Načtení dat
@@ -234,7 +254,11 @@ export class Administration
 
                 this.#resetForm();
 
-                await this.loadJourneysTableDataAsync();
+                const cardsButton = document.querySelector('#journeys-view-switcher button[data-view="journeys-cards-view"]');
+
+                cardsButton.click();
+
+                //await this.loadJourneysTableDataAsync();
             } 
             catch (error) 
             {
@@ -247,7 +271,11 @@ export class Administration
 
             this.#resetForm();
 
-            await this.loadJourneysTableDataAsync();
+            const cardsButton = document.querySelector('#journeys-view-switcher button[data-view="journeys-cards-view"]');
+
+                cardsButton.click();
+
+            //await this.loadJourneysTableDataAsync();
         }
     }
 
@@ -324,9 +352,7 @@ export class Administration
             });
         }
 
-        this.journeyMemberWhisperer.removeAllSelectedItems();
-
-        document.getElementById("journeyMemberSelected").innerHTML = "";
+        await this.#initMemberWhisperer();
 
         if (journey.journeyMembers)
         {
@@ -336,9 +362,7 @@ export class Administration
             });
         }
 
-        this.routePointWhisperer.removeAllSelectedItems();
-
-        document.getElementById("journeyRoutePointsSelected").innerHTML = "";
+        await this.#initRoutePointWhisperer();
 
         if (journey.routePoints)
         {
@@ -348,10 +372,14 @@ export class Administration
             });
         }
 
+        this.#initRestaurantEditor();
+
         if (journey.restaurantsHtml)
         {
             this.restaurantEditor.setContent(journey.restaurantsHtml);
         }
+
+        this.#initStoryEditor();
 
         if (journey.storyHtml)
         {

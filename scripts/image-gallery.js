@@ -78,16 +78,16 @@ export class ImageGallery
     }
 
     // Posun na další fotku
-    #nextImage()
-    {
-        this.#changeImage(1);
-    }
+    // #nextImage()
+    // {
+        // this.#changeImage(1);
+    // }
 
     // Posun na předchozí fotku
-    #previousImage()
-    {
-        this.#changeImage(-1);
-    }
+    // #previousImage()
+    // {
+        // this.#changeImage(-1);
+    // }
 
     //Zoomování kolečkem myši
     #zoomImageByWheel(wheelEvent) 
@@ -136,22 +136,6 @@ export class ImageGallery
         this.#modalImg.style.cursor = "grab";
 
         this.#modalDiv.removeEventListener('mousemove', this.#onMouseMoveHandler);
-    }
-
-    // # oznacuje privatni metodu
-    #changeImage(direction) 
-    {
-        this.#setModalImageToDefault();
-
-        const images = JSON.parse(this.#modalDiv.getAttribute('data-images'));
-
-        var currentIndex = (+this.#modalDiv.getAttribute('data-images-current-index') + direction + images.length) % images.length;
-
-        this.#modalDiv.setAttribute('data-images-current-index', currentIndex);
-
-        this.#modalImg.src = images[currentIndex].url;
-
-        document.querySelector("#pictureModal .image-label").innerHTML = images[currentIndex].description ?? "";
     }
 
     #moveAt(pageX, pageY) 
@@ -211,17 +195,17 @@ export class ImageGallery
 
         const previousImageButton = document.querySelector('#pictureModal .prev');
 
-        previousImageButton.addEventListener('click', () => 
-        {
-            this.#previousImage();
-        });
+        // previousImageButton.addEventListener('click', () => 
+        // {
+            // this.#previousImage();
+        // });
 
         const nextImageButton = document.querySelector('#pictureModal .next');
 
-        nextImageButton.addEventListener('click', () => 
-        {
-            this.#nextImage();
-        });
+        // nextImageButton.addEventListener('click', () => 
+        // {
+            // this.#nextImage();
+        // });
 
         this.#modalImg.addEventListener("mousedown", (e) => 
         {

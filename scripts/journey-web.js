@@ -1,10 +1,30 @@
+// @ts-check
+
 import { Firebase } from './firebase.js';
 import { ConvertUtil } from './convert-util.js';
-import { ImageGallery } from './image-gallery.js';
+// import { ImageGallery } from './image-gallery.js';
+import { ImageGallery } from './typescript/components/ImageGallery.js';
 import { Navigation }   from './navigation.js';
 import { SearchField } from './search-field.js';
 import { Administration } from "./administration.js";
 import { JourneyWebSecurity } from "./security.js"
+
+/**
+ * @typedef {Object} Journey
+ * @property {string} title
+ * @property {number} year
+ * @property {string} [photoGalleryThumbnailUrl]
+ * @property {Array<any>} [photoGalleryItems]
+ * @property {Array<string>} [journeyMembers]
+ * @property {number} [routeLength]
+ * @property {number} [metersClimbed]
+ * @property {number} [altitudeLowest]
+ * @property {number} [altitudeHighest]
+ * @property {string} [journeyRouteUrl]
+ * @property {string} [journeyRouteThumbnailUrl]
+ * @property {string} [restaurantsHtml]
+ * @property {string} [storyHtml]
+ */
 
 export class JourneyWeb
 {
@@ -12,14 +32,18 @@ export class JourneyWeb
 
     static #journeyCardTemplate = document.getElementById("journey-card-template");
 
+    /** @type {{ [key: string]: string }} */
     static #viewsCache = {};
 
     static async showCardsViewAsync()
     {
-        document.getElementById("loader").style.display = "flex";
+        const loaderElement = document.getElementById("loader");
+
+        loaderElement && (loaderElement.style.display = "flex");
 
         await JourneyWeb.#loadViewAsync("/src/views/journeys-cards-view.html");
 
+        /** @type {[string, string, any][]} */
         const whereConditions = [];
 
         const orderByConditions = [["journeyDate", "desc"]];
@@ -28,6 +52,12 @@ export class JourneyWeb
 
         journeysData.forEach(journey => 
         {
+            if (JourneyWeb.#journeyCardTemplate == null)
+            {
+                throw new Error("Nebyla nalezena šablona pro kartu výletu.");
+            }
+
+            // @ts-ignore
             const journeyCard = JourneyWeb.#journeyCardTemplate.content.cloneNode(true).firstElementChild;
 
             journeyCard.id = journey.journeyId;
@@ -53,12 +83,16 @@ export class JourneyWeb
                 statusDiv.classList.add('todo');
             }
 
-            journeyCardLabel.addEventListener('click', (e) => 
+            journeyCardLabel.addEventListener('click', /** @param {MouseEvent} e */ (e) => 
             {
-                JourneyWeb.setJourneyCardContent(e.target, new ImageGallery());
+                const target = /** @type {HTMLElement} */ (e.currentTarget);
+
+                JourneyWeb.setJourneyCardContent(target, new ImageGallery('pictureModal-img', 'pictureModal'));
             });
+
+            const mainElement = document.querySelector("main");
     
-            document.querySelector("main").appendChild(journeyCard);
+            mainElement && (mainElement.appendChild(journeyCard));
         });
 
         const navigation = new Navigation();
@@ -73,6 +107,7 @@ export class JourneyWeb
 
         if (firstJourneyCardLabel)
         {
+            // @ts-ignore
             firstJourneyCardLabel.click();
         }
 
@@ -80,12 +115,14 @@ export class JourneyWeb
 
         window.scrollTo(0, 0);
 
-        document.getElementById("loader").style.display = "none";
+        loaderElement && (loaderElement.style.display = "none");
     }
 
     static async showTableViewAsync()
     {
-        document.getElementById("loader").style.display = "flex";
+        const loaderElement = document.getElementById("loader");
+
+        loaderElement && (loaderElement.style.display = "flex");
 
         await JourneyWeb.#loadViewAsync("/src/views/journeys-table-view.html");
 
@@ -93,8 +130,14 @@ export class JourneyWeb
 
         const journeysTable = document.getElementById("journeys-table");
 
+        if (!journeysTable)
+        {
+            throw new Error('Nebyla nalezena tabulka pro výlety.');
+        }
+
         const currentYear = new Date().getFullYear();
 
+        // @ts-ignore
         journeysTable.dataset.year = currentYear;
 
         const currentYearSwitcherDiv = document.querySelector(`#journeys-table-years-switch .switch-item[data-year='${currentYear}']`);
@@ -112,40 +155,57 @@ export class JourneyWeb
 
         window.scrollTo(0, 0);
 
-        document.getElementById("loader").style.display = "none";
+        loaderElement && (loaderElement.style.display = "none");
     }
 
+    /**
+     * @param {string} viewFileUrl
+     */
     static async #loadViewAsync(viewFileUrl) 
     {
         let viewCode = JourneyWeb.#viewsCache[viewFileUrl];
 
         if (!viewCode) 
         {
-            viewCode = await JourneyWeb.#fetchText(viewFileUrl);
+            const fetched = await JourneyWeb.#fetchText(viewFileUrl);
 
-            JourneyWeb.#viewsCache[viewFileUrl] = viewCode;
+            if (!fetched)
+            {
+                throw new Error("Nepodařilo se načíst view.");
+            }
+
+            JourneyWeb.#viewsCache[viewFileUrl] = fetched;
+            
+            viewCode = fetched;
         } 
 
-        document.getElementById("view-content").innerHTML = viewCode;
+        const viewContentElement = document.getElementById("view-content");
+
+        if (!viewContentElement)
+        {
+            throw new Error('Nebyl nalezen element pro obsah pohledu.');
+        }
+
+        viewContentElement.innerHTML = viewCode;
     }
 
+    /**
+     * @param {HTMLElement | null} labelElement
+     * @param {ImageGallery} imageGallery
+     */
     static async setJourneyCardContent(labelElement, imageGallery)
     {
         if (labelElement) 
         {
-            const journeyCard = labelElement.closest(".journey-card");
+            const journeyCard = /** @type {HTMLElement | null} */ (labelElement.closest(".journey-card"));
+
+            if (!journeyCard)
+            {
+                return;
+            }
 
             if (journeyCard.dataset.isLoaded !== "1")
             {
-                // const innerHtml = await JourneyWeb.#fetchText(`/src/journey-card-content/${journeyCard.dataset.year}/${journeyCard.id}.html`);
-
-                // if (!innerHtml)
-                // {
-                //     return;
-                // }
-
-                // journeyCard.querySelector(".journey-attributes").innerHTML = innerHtml;
-
                 const journeyThumbnail = journeyCard.querySelector('.journey-thumbnail');
 
                 if (journeyThumbnail)
@@ -153,7 +213,14 @@ export class JourneyWeb
                     imageGallery.addThumbNailHandlers(journeyThumbnail);
                 }
 
-                const journey = await Firebase.readDocumentByIdAsync("journeys", journeyCard.dataset.docId); 
+                const docId = journeyCard.dataset.docId;
+
+                if (!docId)
+                {
+                    throw new Error("Chybí docId u journeyCard.");
+                }
+
+                const journey = await Firebase.readDocumentByIdAsync("journeys", docId);
 
                 if (journey)
                 {
@@ -223,8 +290,12 @@ export class JourneyWeb
 
             const journeyCardContentCurrent = journeyCard.querySelector(".journey-card-content");
 
+            if (!journeyCardContentCurrent)
+            {
+                return;
+            }
+
             const wasCurrentHidden = journeyCardContentCurrent.classList.contains("hidden");
-            
 
             const journeyCardContentActiveAll = document.querySelectorAll(".journey-card-content:not(.hidden)");
 
@@ -233,10 +304,15 @@ export class JourneyWeb
             if (wasCurrentHidden)
             {
                 journeyCardContentCurrent.classList.remove("hidden");
+
+                JourneyWeb.moveToJourneyCard(journeyCard);
             }
         }
     }
 
+    /**
+     * @param {string} url
+     */
     static async #fetchText(url) 
     {
         try 
@@ -255,7 +331,14 @@ export class JourneyWeb
         } 
         catch (error) 
         {
-            console.error("Chyba při načítání:", error.message);
+            if (error instanceof Error)
+            {
+                console.error("Chyba při načítání:", error.message);
+            }
+            else
+            {
+                console.error("Neznámá chyba:", error);
+            }
 
             return null;
         }
@@ -285,6 +368,10 @@ export class JourneyWeb
     //     }
     // }
 
+    /**
+     * Posune okno k dané kartě výletu
+     * @param {HTMLElement} journeyCard
+     */
     static moveToJourneyCard(journeyCard)
     {
         const elementPosition = journeyCard.getBoundingClientRect().top + window.scrollY;
@@ -305,16 +392,22 @@ export class JourneyWeb
         {
             if (window.innerWidth <= 768) 
             {
+                // @ts-ignore
                 leftNavToggle.click();
             }
         }
     }
 
+    /**
+     * Posune okno k dané kartě výletu
+     * @param {HTMLElement} journeyCard
+     * @param {Journey} journey
+     */
     static #setImagesGalleryItemsToCard(journeyCard, journey)
     {
         const journeyThumbnailImgElement = journeyCard.querySelector('.journey-card-images img.journey-thumbnail');
 
-        if (journey.photoGalleryThumbnailUrl && journeyThumbnailImgElement)
+        if (journey.photoGalleryThumbnailUrl && journeyThumbnailImgElement instanceof HTMLImageElement)
         {
             journeyThumbnailImgElement.src = journey.photoGalleryThumbnailUrl;
             journeyThumbnailImgElement.alt = `${journey.title} ${journey.year}`;
@@ -323,7 +416,7 @@ export class JourneyWeb
 
             if (imagesCountElement && journey.photoGalleryItems && journey.photoGalleryItems.length > 0)
             {
-                imagesCountElement.textContent = journey.photoGalleryItems.length;
+                imagesCountElement.textContent = journey.photoGalleryItems.length.toString();
             }
 
             if (journey.photoGalleryItems && journey.photoGalleryItems.length > 0)
@@ -333,18 +426,23 @@ export class JourneyWeb
         }
     }
 
+    /**
+     * Posune okno k dané kartě výletu
+     * @param {HTMLElement} journeyCard
+     * @param {Journey} journey
+     */
     static #setRouteLinkToCard(journeyCard, journey)
     {
         const journeyRouteLinkElement = journeyCard.querySelector('.journey-card-images a.journey-route-link');
 
-        if (journeyRouteLinkElement && journey.journeyRouteUrl)
+        if (journeyRouteLinkElement instanceof HTMLAnchorElement && journey.journeyRouteUrl)
         {
             journeyRouteLinkElement.href = journey.journeyRouteUrl;
             journeyRouteLinkElement.classList.remove("hidden");
 
             const journeyRouteThumbnailElement = journeyCard.querySelector('.journey-card-images a.journey-route-link .journey-route-thumbnail');
 
-            if (journeyRouteThumbnailElement && journey.journeyRouteThumbnailUrl)
+            if (journeyRouteThumbnailElement instanceof HTMLImageElement && journey.journeyRouteThumbnailUrl)
             {
                 journeyRouteThumbnailElement.src = journey.journeyRouteThumbnailUrl;
             }
