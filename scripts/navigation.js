@@ -1,6 +1,6 @@
 import { ConvertUtil } from './convert-util.js';
 import { JourneyWeb }   from './journey-web.js';
-import { ImageGallery } from './image-gallery.js';
+import { ImageGallery } from './typescript/components/ImageGallery.js';
 
 export class Navigation
 {
@@ -68,7 +68,7 @@ export class Navigation
 
                 const journeyLabelElement = journeyCard.querySelector('.journey-card-label');
 
-                await JourneyWeb.setJourneyCardContent(journeyLabelElement, new ImageGallery());
+                await JourneyWeb.setJourneyCardContent(journeyLabelElement, new ImageGallery('pictureModal-img', 'pictureModal'));
 
                 JourneyWeb.moveToJourneyCard(journeyCard);
             });

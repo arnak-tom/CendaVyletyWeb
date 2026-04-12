@@ -1,8 +1,7 @@
 // @ts-check
 
-import { Firebase } from './firebase.js';
+import { Firebase } from './typescript/components/Firebase.js';
 import { ConvertUtil } from './convert-util.js';
-// import { ImageGallery } from './image-gallery.js';
 import { ImageGallery } from './typescript/components/ImageGallery.js';
 import { Navigation }   from './navigation.js';
 import { SearchField } from './search-field.js';
@@ -46,6 +45,7 @@ export class JourneyWeb
         /** @type {[string, string, any][]} */
         const whereConditions = [];
 
+        /** @type {[string, "asc" | "desc"][]} */
         const orderByConditions = [["journeyDate", "desc"]];
   
         const journeysData = await Firebase.readDataAsync(JourneyWeb.journeysCollectionName, whereConditions, orderByConditions);
@@ -206,13 +206,6 @@ export class JourneyWeb
 
             if (journeyCard.dataset.isLoaded !== "1")
             {
-                const journeyThumbnail = journeyCard.querySelector('.journey-thumbnail');
-
-                if (journeyThumbnail)
-                {
-                    imageGallery.addThumbNailHandlers(journeyThumbnail);
-                }
-
                 const docId = journeyCard.dataset.docId;
 
                 if (!docId)

@@ -1,7 +1,7 @@
-import { Firebase } from './firebase.js';
+import { Firebase } from './typescript/components/Firebase.js';
 import { JourneyWeb }   from './journey-web.js';
 import { ConvertUtil } from './convert-util.js';
-import { ImageGallery } from './image-gallery.js';
+import { ImageGallery } from './typescript/components/ImageGallery.js';
 
 export class SearchField
 {
@@ -168,7 +168,7 @@ export class SearchField
 
         //journeyCardLabel.click();
 
-        await JourneyWeb.setJourneyCardContent(journeyCardLabel, new ImageGallery());
+        await JourneyWeb.setJourneyCardContent(journeyCardLabel, new ImageGallery('pictureModal-img', 'pictureModal'));
 
         // const journeyCardContent = journeyCard.querySelector(".journey-card-content");
 

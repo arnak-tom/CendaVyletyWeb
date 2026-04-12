@@ -1,11 +1,13 @@
 export class ImageGallery
 {
+    static instance: ImageGallery | null = null;
+
     private readonly MIN_WIDTH_PX  = 300;
     private readonly MAX_WIDTH_PX  = 3000;
     private readonly WIDTH_STEP_PX = 50;
 
-    private modalImg: HTMLImageElement;
-    private modalDiv: HTMLElement;
+    private modalImg!: HTMLImageElement;
+    private modalDiv!: HTMLElement;
 
     private shiftX: number = 0;
     private shiftY: number = 0;
@@ -15,10 +17,15 @@ export class ImageGallery
 
     private static readonly TOUCH_TRESHOLD : number = 50; // minimální vzdálenost tahu
 
-    private onMouseMoveHandler: (event: MouseEvent) => void;
+    private onMouseMoveHandler!: (event: MouseEvent) => void;
 
     constructor(modalImgElementId: string, modalDivElementId: string) 
     {
+        if (ImageGallery.instance) 
+        {
+            return ImageGallery.instance; // Pokud už existuje, vrať tu starou
+        }
+
         const modalImg = document.getElementById(modalImgElementId) as HTMLImageElement;
 
         if (!modalImg) 
@@ -43,95 +50,85 @@ export class ImageGallery
         { 
             this.moveAt(mouseEvent.pageX, mouseEvent.pageY); 
         };
-    }
 
-    addThumbNailHandlers(thumbnailElement: Element)
-    {
-        thumbnailElement.addEventListener('click', () => 
-        {
-            this.openGallery(thumbnailElement);
-        });
+        ImageGallery.instance = this;
     }
 
     private init(): void 
     {
-        this.modalDiv.addEventListener("wheel", (e) => 
+        // 1. Delegování pro OTEVŘENÍ galerie (náhledy)
+        // Sledujeme kliknutí kdekoli, ale reagujeme jen na .journey-thumbnail
+        document.addEventListener('click', (e: MouseEvent) => 
         {
-            e.preventDefault();
+            // 1. Přetypujeme target na HTMLElement, abychom mohli volat .closest()
+            const target = e.target as HTMLElement;
 
-            this.zoomImageByWheel(e);
+            // 2. Ošetříme případ, kdy target neexistuje (i když u clicku existuje skoro vždy)
+            if (!target) return;
+
+            const thumbnail = target.closest('.journey-thumbnail');
+            if (thumbnail) 
+            {
+                this.openGallery(thumbnail);
+            }
         });
 
-        const journeyThumbnails = document.querySelectorAll('.journey-thumbnail');
-
-        journeyThumbnails.forEach((thumbnailElement) => 
+        // 2. Delegování pro OVLÁDÁNÍ galerie (vnitřek modálu)
+        this.modalDiv.addEventListener('click', (e: MouseEvent) => 
         {
-            thumbnailElement.addEventListener('click', () => 
-            {
-                this.openGallery(thumbnailElement);
-            });
-        });
+            const target = e.target as HTMLElement;
+           
+            //Ošetříme případ, kdy target neexistuje (i když u clicku existuje skoro vždy)
+            if (!target) return;
 
-        const closeGalleryButton = document.querySelector('#pictureModal .close');
-
-        if (closeGalleryButton)
-        {
-            closeGalleryButton.addEventListener('click', () => 
-            {
-                this.closeGallery();
-            });
-        }
-
-        const previousImageButton = document.querySelector('#pictureModal .prev');
-
-        if (previousImageButton)
-        {
-            previousImageButton.addEventListener('click', () => 
-            {
-                this.previousImage();
-            });
-        }
-
-        const nextImageButton = document.querySelector('#pictureModal .next');
-
-        if (nextImageButton)
-        {
-            nextImageButton.addEventListener('click', () => 
+            if (target.closest('.next')) 
             {
                 this.nextImage();
-            });
-        }
+            } else if (target.closest('.prev')) 
+            {
+                this.previousImage();
+            } else if (target.closest('.close')) 
+            {
+                this.closeGallery();
+            }
+        });
+
+        this.modalDiv.addEventListener("wheel", (e) => 
+        {
+            e.preventDefault(); 
+            this.zoomImageByWheel(e); 
+        });
+
+        this.modalImg.addEventListener("mousedown", (e) => this.onImageMouseDown(e));
+        this.modalDiv.addEventListener("mouseup", () => this.onImageMouseUp());
 
         this.modalDiv.addEventListener('touchstart', (e) => 
         {
             this.touchStartX = e.changedTouches[0].screenX;
-        });
+        }, 
+        { passive: true }); // Start může být passive
 
         this.modalDiv.addEventListener('touchend', (e) => 
         {
             this.touchEndX = e.changedTouches[0].screenX;
 
-            
-            if (this.touchEndX < this.touchStartX - ImageGallery.TOUCH_TRESHOLD) 
-            {
-                this.previousImage(); // uživatel swipnul vlevo
-            }
-            if (this.touchEndX > this.touchStartX + ImageGallery.TOUCH_TRESHOLD) 
-            {
-                this.nextImage(); // uživatel swipnul vpravo
-            }
-        });
+            const diff = this.touchEndX - this.touchStartX;
 
-        this.modalImg.addEventListener("mousedown", (e) => 
-        {
-            this.onImageMouseDown(e);
-        });
+            if (Math.abs(diff) > ImageGallery.TOUCH_TRESHOLD) 
+            {
+                e.preventDefault(); // Zabrání prokliknutí/scrollování po detekci swipu
 
-        this.modalDiv.addEventListener("mouseup", () => 
-        {
-            this.onImageMouseUp();
-        });
-    
+                if (diff < 0)
+                { 
+                    this.nextImage(); // Tah doleva -> Další
+                }
+                else
+                {
+                     this.previousImage();      // Tah doprava -> Předchozí
+                }
+            }
+        }, 
+        { passive: false }); // Tady musí být false, aby fungoval preventDefault
     }
 
     private openGallery(thumbnailElement : Element): void
@@ -165,6 +162,8 @@ export class ImageGallery
     private closeGallery() 
     {
         this.modalDiv.style.display = 'none';
+
+        this.modalDiv.removeEventListener('mousemove', this.onMouseMoveHandler);
         
         this.setModalImageToDefault();
     }

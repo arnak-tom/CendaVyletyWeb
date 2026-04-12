@@ -7,6 +7,9 @@ export class ImageGallery {
         this.shiftY = 0;
         this.touchStartX = 0;
         this.touchEndX = 0;
+        if (ImageGallery.instance) {
+            return ImageGallery.instance; // Pokud už existuje, vrať tu starou
+        }
         const modalImg = document.getElementById(modalImgElementId);
         if (!modalImg) {
             throw new Error(`Element s ID '${modalImgElementId}' nebyl nalezen.`);
@@ -21,41 +24,44 @@ export class ImageGallery {
         this.onMouseMoveHandler = (mouseEvent) => {
             this.moveAt(mouseEvent.pageX, mouseEvent.pageY);
         };
-    }
-    addThumbNailHandlers(thumbnailElement) {
-        thumbnailElement.addEventListener('click', () => {
-            this.openGallery(thumbnailElement);
-        });
+        ImageGallery.instance = this;
     }
     init() {
+        // 1. Delegování pro OTEVŘENÍ galerie (náhledy)
+        // Sledujeme kliknutí kdekoli, ale reagujeme jen na .journey-thumbnail
+        document.addEventListener('click', (e) => {
+            // 1. Přetypujeme target na HTMLElement, abychom mohli volat .closest()
+            const target = e.target;
+            // 2. Ošetříme případ, kdy target neexistuje (i když u clicku existuje skoro vždy)
+            if (!target)
+                return;
+            const thumbnail = target.closest('.journey-thumbnail');
+            if (thumbnail) {
+                this.openGallery(thumbnail);
+            }
+        });
+        // 2. Delegování pro OVLÁDÁNÍ galerie (vnitřek modálu)
+        this.modalDiv.addEventListener('click', (e) => {
+            const target = e.target;
+            //Ošetříme případ, kdy target neexistuje (i když u clicku existuje skoro vždy)
+            if (!target)
+                return;
+            if (target.closest('.next')) {
+                this.nextImage();
+            }
+            else if (target.closest('.prev')) {
+                this.previousImage();
+            }
+            else if (target.closest('.close')) {
+                this.closeGallery();
+            }
+        });
         this.modalDiv.addEventListener("wheel", (e) => {
             e.preventDefault();
             this.zoomImageByWheel(e);
         });
-        const journeyThumbnails = document.querySelectorAll('.journey-thumbnail');
-        journeyThumbnails.forEach((thumbnailElement) => {
-            thumbnailElement.addEventListener('click', () => {
-                this.openGallery(thumbnailElement);
-            });
-        });
-        const closeGalleryButton = document.querySelector('#pictureModal .close');
-        if (closeGalleryButton) {
-            closeGalleryButton.addEventListener('click', () => {
-                this.closeGallery();
-            });
-        }
-        const previousImageButton = document.querySelector('#pictureModal .prev');
-        if (previousImageButton) {
-            previousImageButton.addEventListener('click', () => {
-                this.previousImage();
-            });
-        }
-        const nextImageButton = document.querySelector('#pictureModal .next');
-        if (nextImageButton) {
-            nextImageButton.addEventListener('click', () => {
-                this.nextImage();
-            });
-        }
+        this.modalImg.addEventListener("mousedown", (e) => this.onImageMouseDown(e));
+        this.modalDiv.addEventListener("mouseup", () => this.onImageMouseUp());
         this.modalDiv.addEventListener('touchstart', (e) => {
             this.touchStartX = e.changedTouches[0].screenX;
         });
@@ -67,12 +73,6 @@ export class ImageGallery {
             if (this.touchEndX > this.touchStartX + ImageGallery.TOUCH_TRESHOLD) {
                 this.nextImage(); // uživatel swipnul vpravo
             }
-        });
-        this.modalImg.addEventListener("mousedown", (e) => {
-            this.onImageMouseDown(e);
-        });
-        this.modalDiv.addEventListener("mouseup", () => {
-            this.onImageMouseUp();
         });
     }
     openGallery(thumbnailElement) {
@@ -168,4 +168,5 @@ export class ImageGallery {
         this.modalImg.style.top = pageY - this.shiftY + 'px';
     }
 }
+ImageGallery.instance = null;
 ImageGallery.TOUCH_TRESHOLD = 50; // minimální vzdálenost tahu

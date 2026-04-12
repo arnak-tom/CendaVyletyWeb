@@ -1,9 +1,9 @@
 import { JourneyWeb }   from './journey-web.js'
-import { ImageGallery } from './image-gallery.js'
+import { ImageGallery } from './typescript/components/ImageGallery.js'
 import { Navigation }   from './navigation.js'
 import { SearchField } from './search-field.js'
 
-const imageGallery = new ImageGallery();
+const imageGallery = new ImageGallery('pictureModal-img', 'pictureModal');
 
 const cardsData = await JourneyWeb.createCards();
 

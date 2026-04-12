@@ -1,7 +1,7 @@
-import { db } from "./firebase-config.js";
-import { Firebase } from "./firebase.js";
+import { db } from "./typescript/components/FireBaseConfig.js";
+import { Firebase } from "./typescript/components/Firebase.js";
 import { ConvertUtil } from "./convert-util.js";
-import { Whisperer } from "./whisperer.js";
+import { Whisperer } from "./typescript/components/Whisperer.js";
 import { RichTextEditor } from "./typescript/components/RichTextEditor.js";
 import { collection, getDocs, updateDoc, doc, addDoc, deleteDoc, Timestamp  } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
 
