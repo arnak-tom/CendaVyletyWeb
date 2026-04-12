@@ -33,6 +33,9 @@ export class Whisperer
         this.suggestionsList = suggestionsList;
         this.selectedList = selectedList;
 
+        this.selectedList.innerHTML = "";
+        this.suggestionsList.innerHTML = "";
+
         this.#addEventListeners();
     }
 

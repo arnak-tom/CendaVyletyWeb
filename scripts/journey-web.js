@@ -1,12 +1,12 @@
 // @ts-check
 
 import { Firebase } from './typescript/components/Firebase.js';
-import { ConvertUtil } from './convert-util.js';
+import { ConvertUtil } from './typescript/utils/ConvertUtil.js';
 import { ImageGallery } from './typescript/components/ImageGallery.js';
 import { Navigation }   from './navigation.js';
-import { SearchField } from './search-field.js';
+import { SearchField } from './typescript/components/SearchField.js';
 import { Administration } from "./administration.js";
-import { JourneyWebSecurity } from "./security.js"
+import { JourneyWebSecurity } from "./typescript/components/JourneyWebSecurity.js";
 
 /**
  * @typedef {Object} Journey
@@ -99,9 +99,7 @@ export class JourneyWeb
 
         navigation.buildNavigation(journeysData);
 
-        const searchField = new SearchField()
-
-        await searchField.init();
+        const searchField = await SearchField.create();
 
         const firstJourneyCardLabel = document.body.querySelector(".journey-card-label");
 

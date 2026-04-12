@@ -1,4 +1,4 @@
-import { ConvertUtil } from './convert-util.js';
+import { ConvertUtil } from './typescript/utils/ConvertUtil.js';
 import { JourneyWeb }   from './journey-web.js';
 import { ImageGallery } from './typescript/components/ImageGallery.js';
 

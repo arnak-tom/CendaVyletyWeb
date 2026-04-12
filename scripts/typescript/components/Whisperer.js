@@ -24,6 +24,8 @@ export class Whisperer {
         this.searchInput = searchInput;
         this.suggestionsList = suggestionsList;
         this.selectedList = selectedList;
+        this.selectedList.innerHTML = "";
+        this.suggestionsList.innerHTML = "";
         __classPrivateFieldGet(this, _Whisperer_instances, "m", _Whisperer_addEventListeners).call(this);
     }
     async loadData() {

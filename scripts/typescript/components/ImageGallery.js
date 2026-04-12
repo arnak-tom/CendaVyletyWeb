@@ -64,16 +64,20 @@ export class ImageGallery {
         this.modalDiv.addEventListener("mouseup", () => this.onImageMouseUp());
         this.modalDiv.addEventListener('touchstart', (e) => {
             this.touchStartX = e.changedTouches[0].screenX;
-        });
+        }, { passive: true }); // Start může být passive
         this.modalDiv.addEventListener('touchend', (e) => {
             this.touchEndX = e.changedTouches[0].screenX;
-            if (this.touchEndX < this.touchStartX - ImageGallery.TOUCH_TRESHOLD) {
-                this.previousImage(); // uživatel swipnul vlevo
+            const diff = this.touchEndX - this.touchStartX;
+            if (Math.abs(diff) > ImageGallery.TOUCH_TRESHOLD) {
+                e.preventDefault(); // Zabrání prokliknutí/scrollování po detekci swipu
+                if (diff < 0) {
+                    this.nextImage(); // Tah doleva -> Další
+                }
+                else {
+                    this.previousImage(); // Tah doprava -> Předchozí
+                }
             }
-            if (this.touchEndX > this.touchStartX + ImageGallery.TOUCH_TRESHOLD) {
-                this.nextImage(); // uživatel swipnul vpravo
-            }
-        });
+        }, { passive: false }); // Tady musí být false, aby fungoval preventDefault
     }
     openGallery(thumbnailElement) {
         var _a;
@@ -95,6 +99,7 @@ export class ImageGallery {
     }
     closeGallery() {
         this.modalDiv.style.display = 'none';
+        this.modalDiv.removeEventListener('mousemove', this.onMouseMoveHandler);
         this.setModalImageToDefault();
     }
     zoomImageByWheel(wheelEvent) {
