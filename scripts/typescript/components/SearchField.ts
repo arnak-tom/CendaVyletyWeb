@@ -9,7 +9,17 @@ interface JourneyData
     journeyId: string;
     title: string;
     journeyDate: any;
+    routePoints?: string[];
     [key: string]: any;
+}
+
+interface SearchResult
+{
+    journey: JourneyData;
+    matchTypes: {
+        title: boolean;
+        routePoints: boolean;
+    };
 }
 
 export class SearchField 
@@ -31,6 +41,7 @@ export class SearchField
     {
         if (SearchField.instance) 
         {
+            await SearchField.instance.setup();
             return SearchField.instance;
         }
 
@@ -45,10 +56,8 @@ export class SearchField
 
     private async setup(): Promise<void> 
     {
-        // Načteme data z Firebase
         await this.readData();
 
-        // Propojíme se s DOMem
         const input = document.getElementById("search") as HTMLInputElement;
 
         const list = document.getElementById("suggestions") as HTMLUListElement;
@@ -94,12 +103,23 @@ export class SearchField
             if (query.length === 0) return;
 
             const matches = this.data
-                .filter(journey => journey.title.toLowerCase().includes(query))
+                .filter(journey =>
+                    journey.title.toLowerCase().includes(query) ||
+                    journey.routePoints?.some(point => point.toLowerCase().includes(query))
+                )
+                .map(journey => ({
+                    journey,
+                    matchTypes: {
+                        title: journey.title.toLowerCase().includes(query),
+                        routePoints: journey.routePoints?.some(point => point.toLowerCase().includes(query)) || false
+                    }
+                }))
                 .slice(0, SearchField.MAX_SUGGESTIONS_COUNT);
 
-            if (matches.length > 0) {
+            if (matches.length > 0)
+            {
                 this.suggestionsList.style.display = "block";
-                matches.forEach(match => this.renderSuggestion(match, query));
+                matches.forEach(result => this.renderSuggestion(result, query));
             }
         });
 
@@ -133,17 +153,36 @@ export class SearchField
         });
     }
 
-    private renderSuggestion(match: JourneyData, query: string): void 
+    private renderSuggestion(result: SearchResult, query: string): void 
     {
-        const dateFormatted = ConvertUtil.formatFirestoreTimestampForDisplay(match.journeyDate);
+        const { journey, matchTypes } = result;
+
+        const dateFormatted = ConvertUtil.formatFirestoreTimestampForDisplay(journey.journeyDate);
+
+        let html = `${this.highlightText(journey.title, query)} <small>${dateFormatted}</small>`;
+
+        if (matchTypes.routePoints)
+        {
+            // Najdi všechny body trasy, které obsahují query
+            const matchingPoints = journey.routePoints?.filter(point =>
+                point.toLowerCase().includes(query)
+            );
+
+            if (matchingPoints && matchingPoints.length > 0)
+            {
+                matchingPoints.forEach(point => {
+                    html += `<br><small class="route-match">📍 ${this.highlightText(point, query)}</small>`;
+                });
+            }
+        }
 
         const li = document.createElement("li");
 
-        li.innerHTML = `${this.highlightText(match.title, query)} <small>${dateFormatted}</small>`;
+        li.innerHTML = html;
 
-        li.dataset.journeyCardId = match.journeyId;
+        li.dataset.journeyCardId = journey.journeyId;
 
-        li.addEventListener("click", () => this.selectItem(match.journeyId));
+        li.addEventListener("click", () => this.selectItem(journey.journeyId));
 
         this.suggestionsList.appendChild(li);
     }

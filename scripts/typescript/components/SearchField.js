@@ -12,6 +12,7 @@ export class SearchField {
     // 2. Statická tovární metoda
     static async create() {
         if (SearchField.instance) {
+            await SearchField.instance.setup();
             return SearchField.instance;
         }
         const newInstance = new SearchField();
@@ -49,11 +50,25 @@ export class SearchField {
             if (query.length === 0)
                 return;
             const matches = this.data
-                .filter(journey => journey.title.toLowerCase().includes(query))
+                .filter(journey => {
+                var _a;
+                return journey.title.toLowerCase().includes(query) ||
+                    ((_a = journey.routePoints) === null || _a === void 0 ? void 0 : _a.some(point => point.toLowerCase().includes(query)));
+            })
+                .map(journey => {
+                var _a;
+                return ({
+                    journey,
+                    matchTypes: {
+                        title: journey.title.toLowerCase().includes(query),
+                        routePoints: ((_a = journey.routePoints) === null || _a === void 0 ? void 0 : _a.some(point => point.toLowerCase().includes(query))) || false
+                    }
+                });
+            })
                 .slice(0, SearchField.MAX_SUGGESTIONS_COUNT);
             if (matches.length > 0) {
                 this.suggestionsList.style.display = "block";
-                matches.forEach(match => this.renderSuggestion(match, query));
+                matches.forEach(result => this.renderSuggestion(result, query));
             }
         });
         this.searchInput.addEventListener("keydown", (event) => {
@@ -84,12 +99,24 @@ export class SearchField {
             }
         });
     }
-    renderSuggestion(match, query) {
-        const dateFormatted = ConvertUtil.formatFirestoreTimestampForDisplay(match.journeyDate);
+    renderSuggestion(result, query) {
+        var _a;
+        const { journey, matchTypes } = result;
+        const dateFormatted = ConvertUtil.formatFirestoreTimestampForDisplay(journey.journeyDate);
+        let html = `${this.highlightText(journey.title, query)} <small>${dateFormatted}</small>`;
+        if (matchTypes.routePoints) {
+            // Najdi všechny body trasy, které obsahují query
+            const matchingPoints = (_a = journey.routePoints) === null || _a === void 0 ? void 0 : _a.filter(point => point.toLowerCase().includes(query));
+            if (matchingPoints && matchingPoints.length > 0) {
+                matchingPoints.forEach(point => {
+                    html += `<br><small class="route-match">📍 ${this.highlightText(point, query)}</small>`;
+                });
+            }
+        }
         const li = document.createElement("li");
-        li.innerHTML = `${this.highlightText(match.title, query)} <small>${dateFormatted}</small>`;
-        li.dataset.journeyCardId = match.journeyId;
-        li.addEventListener("click", () => this.selectItem(match.journeyId));
+        li.innerHTML = html;
+        li.dataset.journeyCardId = journey.journeyId;
+        li.addEventListener("click", () => this.selectItem(journey.journeyId));
         this.suggestionsList.appendChild(li);
     }
     highlightText(text, query) {

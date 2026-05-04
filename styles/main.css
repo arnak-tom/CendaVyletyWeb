@@ -238,6 +238,37 @@ ul#suggestions {
     font-weight: bold;
 }
 
+/* Značky typu shody v search */
+.match-label {
+    display: inline-block;
+    margin-left: 8px;
+    padding: 2px 6px;
+    border-radius: 3px;
+    font-size: 0.75rem;
+    font-weight: bold;
+}
+
+.match-title {
+    background-color: #e3f2fd;
+    color: #1976d2;
+}
+
+.match-route {
+    background-color: #f3e5f5;
+    color: #7b1fa2;
+}
+
+.match-both {
+    background-color: #e8f5e9;
+    color: #388e3c;
+}
+
+/* Shoda v bodě trasy */
+.route-match {
+    color: #666;
+    font-style: italic;
+}
+
 #journeys-view-switcher
 {
     position: fixed; 

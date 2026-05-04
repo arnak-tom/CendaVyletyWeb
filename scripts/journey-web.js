@@ -3,7 +3,7 @@
 import { Firebase } from './typescript/components/Firebase.js';
 import { ConvertUtil } from './typescript/utils/ConvertUtil.js';
 import { ImageGallery } from './typescript/components/ImageGallery.js';
-import { Navigation }   from './navigation.js';
+import { Navigation }   from './typescript/components/Navigation.js';
 import { SearchField } from './typescript/components/SearchField.js';
 import { Administration } from "./administration.js";
 import { JourneyWebSecurity } from "./typescript/components/JourneyWebSecurity.js";
@@ -97,7 +97,10 @@ export class JourneyWeb
 
         const navigation = new Navigation();
 
-        navigation.buildNavigation(journeysData);
+        navigation.buildNavigation(journeysData, {
+            setJourneyCardContent: JourneyWeb.setJourneyCardContent,
+            moveToJourneyCard: JourneyWeb.moveToJourneyCard
+        });
 
         const searchField = await SearchField.create();
 

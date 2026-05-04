@@ -1,6 +1,6 @@
 import { JourneyWeb }   from './journey-web.js'
 import { ImageGallery } from './typescript/components/ImageGallery.js'
-import { Navigation }   from './navigation.js'
+import { Navigation }   from './typescript/components/Navigation.js'
 import { SearchField } from './typescript/components/SearchField.js'
 
 const imageGallery = new ImageGallery('pictureModal-img', 'pictureModal');
