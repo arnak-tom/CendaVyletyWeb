@@ -1,0 +1,140 @@
+<main class="form-view">
+
+    <h1 style="text-align: center;">Výlety - formulář</h1>
+
+    <div class="form-wrapper" >
+
+    <form id="dataForm" class="admin-section mobile-hidden-section hidden">
+            <input type="hidden" id="docId"/>
+
+            <div style="text-align: right; padding-right: 1rem;">
+                <button id="reset-journey-form-button" type="reset">X</button>
+            </div>
+
+            <fieldset id="journey-form" >
+
+                <legend>Výlet</legend>
+
+                <div class="form-field" style="margin-top: 1em;">
+                    <label for="journeyId">Srozumitelný jednoznačný identifikátor</label>
+                    <input type="text" id="journeyId" placeholder="např. 2030-12-31-sevpol" required />
+                </div>
+
+                <div class="form-field">
+                    <label for="journeyDate">Datum konání</label>
+                    <input type="date" id="journeyDate" placeholder="datum" required />
+                </div>
+
+                <div class="form-field">
+                    <label for="journeyTitle">Název (jedno symbolické místo trasy)</label>
+                    <input type="text" id="journeyTitle" placeholder="např. Severní pól" style="width: 15rem;" required />
+                </div>
+
+                <div class="journey-members-form-field" >
+                    <div class="form-field-label" >
+                        <label for="journeyMember">Sestava</label>
+                    </div>
+                    <div class="whisperer">
+                        <input type="text" id="journeyMember" placeholder="Vyber nebo zadej člena sestavy" >
+                        <ul id="journeyMemberSuggestions" ></ul>
+                        <ul id="journeyMemberSelected" ></ul>
+                    </div>
+                </div>
+
+                <div class="form-field">
+                    <label for="routeLength">Délka trasy v km</label>
+                    <input type="number" min="1" max="100" step="1" id="routeLength" placeholder="např. 20" />
+                </div>
+
+                <div class="form-field">
+                    <label for="metersClimbed">Nastoupané metry</label>
+                    <input type="number" min="1" max="2000" step="1" id="metersClimbed" placeholder="např. 200" />
+                </div>
+                
+                <div class="form-field">
+                    <label for="altitudeLowest">Nejnižší nadmořská výška v m</label>
+                    <input type="number" min="0" max="2000" step="1" id="altitudeLowest" placeholder="např. 200" />
+                </div>
+
+                <div class="form-field">
+                    <label for="altitudeHighest">Nejvyšší nadmořská výška v m</label>
+                    <input type="number" min="0" max="2000" step="1" id="altitudeHighest" placeholder="např. 300" />
+                </div>
+
+                <div class="route-points-form-field" >
+                    <div class="form-field-label" >
+                        <label for="journeyRoutePoint">Podstatné body na trase</label>
+                    </div>
+                    <div class="whisperer">
+                        <input type="text" id="journeyRoutePoint" placeholder="Vyber nebo zadej bod trasy" >
+                        <ul id="journeyRoutePointSuggestions" ></ul>
+                        <ul id="journeyRoutePointsSelected" ></ul>
+                    </div>
+                </div>
+
+                <div>
+                    <div>Náhled na trasu</div>
+                    <div>
+                        <input style='width: 30rem;' type="url" id="journeyRouteThumbnailUrl" placeholder="URL obrázku náhledu" >
+                        <input style='width: 30rem;' type="url" id="journeyRouteUrl" placeholder="URL trasy" >
+                    </div>
+                </div>
+
+                <div>
+                    <div>Obrázek náhledu do fotogalerie</div>
+                    <div>
+                        <input style='width: 30rem;' type="url" id="photoGalleryThumbnailUrl" placeholder="URL" >
+                    </div>
+                </div>
+
+                <div>
+                    <div style="margin-bottom: 0.5rem;">Obrázky do fotogalerie</div>
+                    <div id="photo-gallery-items" style="display: flex; flex-direction: column; gap: 0.5rem; margin-bottom: 0.5rem;"></div>
+                    <button id="add-photo-gallery-item-button" type="button">Přidat položku</button>
+                </div>
+
+                <div class="form-restaurant" style="max-width: 60rem;">
+                    <div style="margin-bottom: 0.5rem;">Restaurace</div>
+                    <div id="rich-text-editor-restaurant"></div>
+                </div>
+
+                <div class="form-story" style="max-width: 60rem;">
+                    <div style="margin-bottom: 0.5rem;">Příběh</div>
+                    <div id="rich-text-editor-story"></div>
+                </div>
+
+                <div>
+                    <label for="status">Stav zpracování karty výletu</label>
+                    <select id="status">
+                        <option value="todo">Nový</option>
+                        <option value="inprogress">Rozpracovaný</option>
+                        <option value="finished">Hotový</option>
+                    </select>
+                </div>
+                
+                <div>
+                    <button type="submit">Uložit</button>
+                </div>
+                
+            </fieldset>
+
+        </form>
+
+    </div>
+
+</main>
+
+<!-- Uložená šablona položky formuláře pro přidání nové fotografie do galerie -->
+<template id="photo-gallery-item-template">
+    <div class="item">
+        <div style='display: flex; flex-direction: row;'>
+            <div style='display: flex; flex-direction: column;'>
+                <input style='width: 30rem;' type="url" name="url[]" placeholder="URL" required>
+                <input type="text" name="description[]" placeholder="Popisek" required>
+            </div>
+            <div style='display: flex;'>
+                <button type="button" class="remove-btn" onclick="this.closest('.item').remove();">X</button>
+            </div>
+        </div>
+    </div>
+</template>

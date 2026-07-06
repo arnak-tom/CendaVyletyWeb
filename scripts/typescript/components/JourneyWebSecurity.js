@@ -142,6 +142,7 @@ export class JourneyWebSecurity {
 }
 // Inicializace po načtení DOMu
 document.addEventListener("DOMContentLoaded", () => {
+    JourneyWebSecurity.enableOrDisableAdminSections();
     if (typeof google !== 'undefined') {
         google.accounts.id.initialize({
             client_id: "956516295528-c2pd3qrkaac71ace0qh7hgqkfm1pljir.apps.googleusercontent.com",

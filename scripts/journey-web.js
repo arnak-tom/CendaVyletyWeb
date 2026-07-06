@@ -119,6 +119,29 @@ export class JourneyWeb
         loaderElement && (loaderElement.style.display = "none");
     }
 
+    static async showFormViewAsync(docId = null)
+    {
+        const loaderElement = document.getElementById("loader");
+
+        loaderElement && (loaderElement.style.display = "flex");
+
+        await JourneyWeb.#loadViewAsync("/src/views/journeys-form-view.html");
+
+        const administration = new Administration();
+
+        JourneyWebSecurity.enableOrDisableAdminSections();
+
+        administration.addEventListeners();
+
+        if (docId) {
+            await administration.populateForm(docId);
+        }
+
+        window.scrollTo(0, 0);
+
+        loaderElement && (loaderElement.style.display = "none");
+    }
+
     static async showTableViewAsync()
     {
         const loaderElement = document.getElementById("loader");
