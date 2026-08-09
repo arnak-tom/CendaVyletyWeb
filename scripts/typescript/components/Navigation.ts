@@ -6,6 +6,7 @@ import { JourneyDto } from '../dto/JourneyDto.js';
 interface NavigationCallbacks {
     setJourneyCardContent: (journeyLabelElement: HTMLElement, imageGallery: ImageGallery) => Promise<void>;
     moveToJourneyCard: (journeyCard: HTMLElement) => void;
+    openJourneyByDocId: (docId: string) => Promise<HTMLElement | null>;
 }
 
 // Definice struktury Firebase Timestampu
@@ -83,19 +84,13 @@ export class Navigation
                     }
                 }
 
-                const journeyCard = document.querySelector(`.journey-card[data-doc-id="${journey.docId}"]`) as HTMLElement | null;
+                const journeyCard = await callbacks.openJourneyByDocId(journey.docId);
 
                 if (!journeyCard)
                 {
-                    console.warn(`Journey card not found for docId=${journey.docId}`);
+                    console.warn(`Journey card could not be opened for docId=${journey.docId}`);
                     return;
                 }
-
-                journeyCard.dataset.forceOpen = "true";
-
-                const journeyLabelElement = journeyCard.querySelector('.journey-card-label') as HTMLElement;
-
-                await callbacks.setJourneyCardContent(journeyLabelElement, new ImageGallery('pictureModal-img', 'pictureModal'));
 
                 callbacks.moveToJourneyCard(journeyCard);
             });

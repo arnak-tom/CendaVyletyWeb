@@ -200,17 +200,17 @@ export class SearchField
 
         this.suggestionsList.style.display = "none";
 
-        const journeyCardLabel = document.body.querySelector(`.journey-card[id='${journeyCardId}'] .journey-card-label`) as HTMLElement;
+        const selectedJourney = this.data.find((journey) => journey.journeyId === journeyCardId);
 
-        if (!journeyCardLabel) return;
+        if (!selectedJourney || !selectedJourney.docId) {
+            return;
+        }
 
-        const journeyCard = journeyCardLabel.closest(".journey-card") as HTMLElement;
+        const journeyCard = await JourneyWeb.openJourneyByDocId(selectedJourney.docId);
 
-        if (journeyCard) journeyCard.dataset.forceOpen = "true";
-
-        const gallery = new ImageGallery('pictureModal-img', 'pictureModal');
-
-        await JourneyWeb.setJourneyCardContent(journeyCardLabel, gallery);
+        if (!journeyCard) {
+            return;
+        }
 
         JourneyWeb.moveToJourneyCard(journeyCard);
     }

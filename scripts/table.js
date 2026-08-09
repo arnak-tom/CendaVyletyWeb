@@ -1,5 +1,6 @@
 import { Firebase } from "./typescript/components/Firebase.js";
 import { ConvertUtil } from "./typescript/utils/ConvertUtil.js";
+import { JourneyWeb } from "./journey-web.js";
 
 export class TableAdministration {
     constructor(parentAdministration) {
@@ -85,7 +86,7 @@ export class TableAdministration {
                 <tr data-item-id="${journey.docId}">
                     <td class='mobile-hidden-section'></td>
                     <td>${journey.journeyDate ? ConvertUtil.formatFirestoreTimestampForDisplay(journey.journeyDate) : ""}</td>
-                    <td>${journey.title}</td>
+                    <td><a href="#" class="journey-card-link" data-doc-id="${journey.docId}">${journey.title}</a></td>
                     <td style='text-align: right;'>${journey.routeLength ?? ""} km</td>
                     <td class='mobile-hidden-section' style='text-align: right;'>${journey.metersClimbed ?? ""} m</td>
                     <td class='mobile-hidden-section' style='text-align: right;'>${journey.altitudeLowest ?? ""} m</td>
@@ -99,10 +100,23 @@ export class TableAdministration {
         });
     }
 
-    #handleTableClick(event) {
+    async #handleTableClick(event) {
         const target = event.target;
 
         if (!(target instanceof HTMLElement)) {
+            return;
+        }
+
+        const linkTarget = target.closest(".journey-card-link");
+
+        if (linkTarget instanceof HTMLElement) {
+            event.preventDefault();
+            const docId = linkTarget.dataset.docId;
+
+            if (docId) {
+                await JourneyWeb.showCardsViewAsync(docId);
+            }
+
             return;
         }
 
@@ -115,6 +129,7 @@ export class TableAdministration {
                 if (formButton) {
                     formButton.dataset.docId = docId;
                     formButton.click();
+                    formButton.removeAttribute("data-doc-id");
                 }
             }
         }

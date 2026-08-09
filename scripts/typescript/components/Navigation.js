@@ -48,14 +48,11 @@ _a = Navigation, _Navigation_instances = new WeakSet(), _Navigation_addYearJourn
                     leftNavToggle.click();
                 }
             }
-            const journeyCard = document.querySelector(`.journey-card[data-doc-id="${journey.docId}"]`);
+            const journeyCard = await callbacks.openJourneyByDocId(journey.docId);
             if (!journeyCard) {
-                console.warn(`Journey card not found for docId=${journey.docId}`);
+                console.warn(`Journey card could not be opened for docId=${journey.docId}`);
                 return;
             }
-            journeyCard.dataset.forceOpen = "true";
-            const journeyLabelElement = journeyCard.querySelector('.journey-card-label');
-            await callbacks.setJourneyCardContent(journeyLabelElement, new ImageGallery('pictureModal-img', 'pictureModal'));
             callbacks.moveToJourneyCard(journeyCard);
         });
     });

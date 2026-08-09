@@ -126,14 +126,14 @@ export class SearchField {
     async selectItem(journeyCardId) {
         this.searchInput.value = "";
         this.suggestionsList.style.display = "none";
-        const journeyCardLabel = document.body.querySelector(`.journey-card[id='${journeyCardId}'] .journey-card-label`);
-        if (!journeyCardLabel)
+        const selectedJourney = this.data.find((journey) => journey.journeyId === journeyCardId);
+        if (!selectedJourney || !selectedJourney.docId) {
             return;
-        const journeyCard = journeyCardLabel.closest(".journey-card");
-        if (journeyCard)
-            journeyCard.dataset.forceOpen = "true";
-        const gallery = new ImageGallery('pictureModal-img', 'pictureModal');
-        await JourneyWeb.setJourneyCardContent(journeyCardLabel, gallery);
+        }
+        const journeyCard = await JourneyWeb.openJourneyByDocId(selectedJourney.docId);
+        if (!journeyCard) {
+            return;
+        }
         JourneyWeb.moveToJourneyCard(journeyCard);
     }
     updateSelection(items) {

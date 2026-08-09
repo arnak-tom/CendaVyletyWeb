@@ -12,9 +12,12 @@ import { JourneyWebSecurity } from "./typescript/components/JourneyWebSecurity.j
  * @typedef {Object} Journey
  * @property {string} title
  * @property {number} year
+ * @property {any} journeyDate
+ * @property {string} journeyId
  * @property {string} [photoGalleryThumbnailUrl]
  * @property {Array<any>} [photoGalleryItems]
  * @property {Array<string>} [journeyMembers]
+ * @property {string[]} [routePoints]
  * @property {number} [routeLength]
  * @property {number} [metersClimbed]
  * @property {number} [altitudeLowest]
@@ -23,18 +26,220 @@ import { JourneyWebSecurity } from "./typescript/components/JourneyWebSecurity.j
  * @property {string} [journeyRouteThumbnailUrl]
  * @property {string} [restaurantsHtml]
  * @property {string} [storyHtml]
+ * @property {string} [status]
+ */
+
+/**
+ * @typedef {Journey & { docId: string }} JourneyWithDocId
  */
 
 export class JourneyWeb
 {
     static journeysCollectionName = "journeys";
 
-    static #journeyCardTemplate = document.getElementById("journey-card-template");
+    /** @type {HTMLTemplateElement | null} */
+    static #journeyCardTemplate = /** @type {HTMLTemplateElement | null} */ (document.getElementById("journey-card-template"));
+    /** @type {JourneyWithDocId[]} */
+    static #journeysData = [];
 
     /** @type {{ [key: string]: string }} */
     static #viewsCache = {};
 
-    static async showCardsViewAsync()
+    /**
+     * @param {string} docId
+     * @returns {JourneyWithDocId | null}
+     */
+    static #getJourneyByDocId(docId)
+    {
+        return JourneyWeb.#journeysData.find((journey) => journey.docId === docId) ?? null;
+    }
+
+    /**
+     * @param {string} journeyId
+     * @returns {JourneyWithDocId | null}
+     */
+    static #getJourneyByJourneyId(journeyId)
+    {
+        return JourneyWeb.#journeysData.find((journey) => journey.journeyId === journeyId) ?? null;
+    }
+
+    /**
+     * @param {JourneyWithDocId} journey
+     * @returns {HTMLElement}
+     */
+    static #renderJourneyCard(journey)
+    {
+        if (JourneyWeb.#journeyCardTemplate == null)
+        {
+            throw new Error("Nebyla nalezena šablona pro kartu výletu.");
+        }
+
+        const clone = /** @type {DocumentFragment} */ (JourneyWeb.#journeyCardTemplate.content.cloneNode(true));
+        const journeyCard = /** @type {HTMLElement | null} */ (clone.firstElementChild);
+
+        if (!(journeyCard instanceof HTMLElement))
+        {
+            throw new Error("Šablona karty neobsahuje validní element.");
+        }
+
+        journeyCard.id = journey.journeyId;
+        journeyCard.dataset.year = journey.year.toString();
+        journeyCard.dataset.docId = journey.docId;
+
+        const journeyCardLabel = journeyCard.querySelector(".journey-card-label");
+
+        if (journeyCardLabel instanceof HTMLElement)
+        {
+            const titleSpan = journeyCardLabel.querySelector("span");
+
+            if (titleSpan)
+            {
+                titleSpan.textContent = `${journey.title} ${ConvertUtil.formatFirestoreTimestampForDisplay(journey.journeyDate)}`;
+            }
+
+            journeyCardLabel.addEventListener('click', (e) =>
+            {
+                const target = /** @type {HTMLElement} */ (e.currentTarget);
+
+                JourneyWeb.setJourneyCardContent(target, new ImageGallery('pictureModal-img', 'pictureModal'));
+            });
+        }
+
+        const editButton = journeyCard.querySelector('.journey-card-edit');
+
+        if (editButton instanceof HTMLElement)
+        {
+            editButton.addEventListener('click', async (e) =>
+            {
+                e.stopPropagation();
+                await JourneyWeb.showFormViewAsync(journey.docId);
+            });
+        }
+
+        return journeyCard;
+    }
+
+    /**
+     * @param {JourneyWithDocId} journey
+     * @returns {HTMLElement}
+     */
+    static #appendJourneyCard(journey)
+    {
+        const mainElement = document.querySelector("main");
+
+        if (!mainElement)
+        {
+            throw new Error("Nebyl nalezen element main pro výpis karty výletu.");
+        }
+
+        const journeyCard = JourneyWeb.#renderJourneyCard(journey);
+
+        mainElement.appendChild(journeyCard);
+
+        return journeyCard;
+    }
+
+    /**
+     * @param {JourneyWithDocId} journey
+     * @returns {HTMLElement}
+     */
+    static #replaceMainCard(journey)
+    {
+        const mainElement = document.querySelector("main");
+
+        if (!mainElement)
+        {
+            throw new Error("Nebyl nalezen element main pro výpis karty výletu.");
+        }
+
+        mainElement.innerHTML = "";
+
+        return JourneyWeb.#appendJourneyCard(journey);
+    }
+
+    /**
+     * @param {string} docId
+     * @param {boolean} [replace=true]
+     * @returns {Promise<HTMLElement | null>}
+     */
+    static async openJourneyByDocId(docId, replace = true)
+    {
+        const journey = JourneyWeb.#getJourneyByDocId(docId);
+
+        if (!journey)
+        {
+            console.warn(`Journey with docId ${docId} was not found in cached data.`);
+            return null;
+        }
+
+        const journeyCard = replace ? JourneyWeb.#replaceMainCard(journey) : JourneyWeb.#appendJourneyCard(journey);
+        const journeyCardLabel = journeyCard.querySelector(".journey-card-label");
+
+        if (journeyCardLabel instanceof HTMLElement)
+        {
+            await JourneyWeb.setJourneyCardContent(journeyCardLabel, new ImageGallery('pictureModal-img', 'pictureModal'));
+        }
+
+        JourneyWebSecurity.enableOrDisableAdminSections();
+
+        return journeyCard;
+    }
+
+    /**
+     * @param {string[]} docIds
+     * @param {boolean} [replace=true]
+     * @returns {Promise<HTMLElement | null>}
+     */
+    static async openJourneysByDocIds(docIds, replace = true)
+    {
+        if (replace)
+        {
+            const mainElement = document.querySelector("main");
+
+            if (!mainElement)
+            {
+                throw new Error("Nebyl nalezen element main pro výpis karty výletu.");
+            }
+
+            mainElement.innerHTML = "";
+        }
+
+        let firstJourneyCard = null;
+
+        for (const docId of docIds)
+        {
+            const journeyCard = await JourneyWeb.openJourneyByDocId(docId, false);
+
+            if (journeyCard && !firstJourneyCard)
+            {
+                firstJourneyCard = journeyCard;
+            }
+        }
+
+        return firstJourneyCard;
+    }
+
+    /**
+     * @param {string} journeyId
+     * @returns {Promise<HTMLElement | null>}
+     */
+    static async openJourneyByJourneyId(journeyId)
+    {
+        const journey = JourneyWeb.#getJourneyByJourneyId(journeyId);
+
+        if (!journey)
+        {
+            console.warn(`Journey with journeyId ${journeyId} was not found in cached data.`);
+            return null;
+        }
+
+        return JourneyWeb.openJourneyByDocId(journey.docId);
+    }
+
+    /**
+     * @param {string | null} [docId]
+     */
+    static async showCardsViewAsync(docId = null)
     {
         const loaderElement = document.getElementById("loader");
 
@@ -49,69 +254,26 @@ export class JourneyWeb
         const orderByConditions = [["journeyDate", "desc"]];
   
         const journeysData = await Firebase.readDataAsync(JourneyWeb.journeysCollectionName, whereConditions, orderByConditions);
-
-        journeysData.forEach(journey => 
-        {
-            if (JourneyWeb.#journeyCardTemplate == null)
-            {
-                throw new Error("Nebyla nalezena šablona pro kartu výletu.");
-            }
-
-            // @ts-ignore
-            const journeyCard = JourneyWeb.#journeyCardTemplate.content.cloneNode(true).firstElementChild;
-
-            journeyCard.id = journey.journeyId;
-
-            journeyCard.dataset.year = journey.year;
-
-            journeyCard.dataset.docId = journey.docId;
-
-            const journeyCardLabel = journeyCard.querySelector(".journey-card-label");
-
-            const journeyDateFormatted = ConvertUtil.formatFirestoreTimestampForDisplay(journey.journeyDate);
-
-            journeyCardLabel.querySelector("span").textContent = `${journey.title} ${journeyDateFormatted}`;
-
-            const statusDiv = journeyCard.querySelector(".journey-card-status");
-
-            if (journey.status)
-            {
-                statusDiv.classList.add(journey.status);
-            }
-            else
-            {
-                statusDiv.classList.add('todo');
-            }
-
-            journeyCardLabel.addEventListener('click', /** @param {MouseEvent} e */ (e) => 
-            {
-                const target = /** @type {HTMLElement} */ (e.currentTarget);
-
-                JourneyWeb.setJourneyCardContent(target, new ImageGallery('pictureModal-img', 'pictureModal'));
-            });
-
-            const mainElement = document.querySelector("main");
-    
-            mainElement && (mainElement.appendChild(journeyCard));
-        });
+        JourneyWeb.#journeysData = journeysData;
 
         const navigation = new Navigation();
 
         navigation.buildNavigation(journeysData, {
             setJourneyCardContent: JourneyWeb.setJourneyCardContent,
-            moveToJourneyCard: JourneyWeb.moveToJourneyCard
+            moveToJourneyCard: JourneyWeb.moveToJourneyCard,
+            openJourneyByDocId: JourneyWeb.openJourneyByDocId
         });
 
         const searchField = await SearchField.create();
 
-        const firstJourneyCardLabel = document.body.querySelector(".journey-card-label");
-
-        if (firstJourneyCardLabel)
+        if (journeysData.length > 0)
         {
-            // @ts-ignore
-            firstJourneyCardLabel.click();
+            const defaultDocId = docId ?? journeysData[0].docId;
+            await JourneyWeb.openJourneyByDocId(defaultDocId);
         }
 
+        JourneyWebSecurity.enableOrDisableAdminSections();
+        JourneyWeb.#setCurrentViewSwitcherButton("journeys-cards-view");
         JourneyWeb.#setLeftNavigationInitialState();
 
         window.scrollTo(0, 0);
@@ -119,6 +281,9 @@ export class JourneyWeb
         loaderElement && (loaderElement.style.display = "none");
     }
 
+    /**
+     * @param {string | null} [docId]
+     */
     static async showFormViewAsync(docId = null)
     {
         const loaderElement = document.getElementById("loader");
@@ -130,11 +295,15 @@ export class JourneyWeb
         const administration = new Administration();
 
         JourneyWebSecurity.enableOrDisableAdminSections();
+        JourneyWeb.#setCurrentViewSwitcherButton("journeys-form-view");
 
         administration.addEventListeners();
 
         if (docId) {
             await administration.populateForm(docId);
+        }
+        else {
+            administration.resetForm();
         }
 
         window.scrollTo(0, 0);
@@ -174,6 +343,7 @@ export class JourneyWeb
         await administration.loadJourneysTableDataAsync();
 
         JourneyWebSecurity.enableOrDisableAdminSections();
+        JourneyWeb.#setCurrentViewSwitcherButton("journeys-table-view");
 
         administration.addEventListeners();
 
@@ -361,29 +531,22 @@ export class JourneyWeb
         }
     }
 
-    // static async #fetchJson(url) 
-    // {
-    //     try 
-    //     {
-    //         const response = await fetch(url);
-    
-    //         // Ověříme, zda je odpověď v pořádku (status 200-299)
-    //         if (!response.ok) 
-    //         {
-    //             throw new Error(`Chyba HTTP: ${response.status} ${response.statusText}`);
-    //         }
-    
-    //         const data = await response.json();
+    /**
+     * @param {string} viewName
+     */
+    static #setCurrentViewSwitcherButton(viewName)
+    {
+        document.querySelectorAll('#journeys-view-switcher button.view-switcher-button').forEach((buttonElement) =>
+        {
+            const button = /** @type {HTMLElement} */ (buttonElement);
+            button.classList.remove("current");
 
-    //         return data;
-    //     } 
-    //     catch (error) 
-    //     {
-    //         console.error("Chyba při načítání:", error.message);
-
-    //         return null;
-    //     }
-    // }
+            if (button.dataset.view === viewName)
+            {
+                button.classList.add("current");
+            }
+        });
+    }
 
     /**
      * Posune okno k dané kartě výletu
