@@ -53,7 +53,7 @@ export class JourneyWebSecurity {
         }
 
         google.accounts.id.initialize({
-            client_id: "956516295528-c2pd3qrkaac71ace0qh7hgqkfm1pljir.apps.googleusercontent.com",
+            client_id: "164318039168-nkudruashmi22edluig5fega4vgv1396.apps.googleusercontent.com",
             callback: JourneyWebSecurity.handleCredentialResponse
         });
 
