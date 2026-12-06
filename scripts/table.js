@@ -1,6 +1,7 @@
 import { Firebase } from "./typescript/components/Firebase.js";
 import { ConvertUtil } from "./typescript/utils/ConvertUtil.js";
 import { JourneyWeb } from "./journey-web.js";
+import { JourneyWebSecurity } from "./typescript/components/JourneyWebSecurity.js";
 
 export class TableAdministration {
     constructor(parentAdministration) {
@@ -71,8 +72,9 @@ export class TableAdministration {
     }
 
     #populateJourneysTable(tbodyId, journeysData) {
-        const idToken = sessionStorage.getItem("idToken");
-        const adminSectionClass = idToken ? "admin-section" : "admin-section hidden";
+        const adminSectionClass = JourneyWebSecurity.isAdmin()
+            ? "admin-section"
+            : "admin-section hidden";
         const tbody = document.getElementById(tbodyId);
 
         if (!tbody) {

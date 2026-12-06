@@ -1,0 +1,72 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isSignedInWithGoogle() {
+      return request.auth != null
+        && request.auth.token.firebase.sign_in_provider == 'google.com';
+    }
+
+    function isAdmin() {
+      return isSignedInWithGoogle()
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.roles is list
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.roles.hasAny(['admin']);
+    }
+
+    match /users/{userId} {
+      allow get: if isSignedInWithGoogle()
+        && (request.auth.uid == userId || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isSignedInWithGoogle()
+        && request.auth.uid == userId
+        && request.resource.data.keys().hasAll([
+          'email',
+          'name',
+          'picture',
+          'roles',
+          'createdAt'
+        ])
+        && request.resource.data.keys().hasOnly([
+          'email',
+          'name',
+          'picture',
+          'roles',
+          'createdAt'
+        ])
+        && request.resource.data.email is string
+        && request.resource.data.name is string
+        && (
+          request.resource.data.picture == null
+          || request.resource.data.picture is string
+        )
+        && request.resource.data.roles == ['reader']
+        && request.resource.data.createdAt is timestamp;
+
+      allow update, delete: if isAdmin();
+    }
+
+    match /journeys/{journeyId} {
+      allow read: if true;
+      allow create, update, delete: if isAdmin();
+    }
+
+    match /journey-members/{memberId} {
+      allow read: if true;
+      allow create, update, delete: if isAdmin();
+    }
+
+    match /route-points/{routePointId} {
+      allow read: if true;
+      allow create, update, delete: if isAdmin();
+    }
+
+    match /journeys-imported/{journeyId} {
+      allow read, create, update, delete: if isAdmin();
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

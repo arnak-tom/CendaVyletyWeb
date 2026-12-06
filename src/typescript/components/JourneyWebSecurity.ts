@@ -1,157 +1,165 @@
-import { db } from "./FireBaseConfig.js";
+import { auth, db } from "./FireBaseConfig.js";
+// @ts-ignore
+import { GoogleAuthProvider, browserSessionPersistence, onAuthStateChanged, setPersistence, signInWithCredential, signOut as firebaseSignOut } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
 // @ts-ignore
 import { getDoc, doc, setDoc, Timestamp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
 import { UserDto } from "./../dto/UserDto.js";
 
-// Definice globálního objektu google (Identity Services)
 declare var google: any;
 
-// Rozhraní pro data z Google JWT tokenu
-interface GoogleJwtPayload 
-{
-    sub: string;      // Unikátní ID uživatele
-    email: string;
-    name: string;
-    picture?: string;
-    [key: string]: any;
+interface GoogleCredentialResponse {
+    credential: string;
+}
+
+interface FirebaseUser {
+    uid: string;
+    displayName: string | null;
+    email: string | null;
+    photoURL: string | null;
 }
 
 export class JourneyWebSecurity {
-    
-    /**
-     * Dekóduje Google JWT token bez knihovny
-     */
-    static parseJwt(token: string): GoogleJwtPayload 
-    {
-        const base64Url = token.split('.')[1];
+    static #currentUserProfile: UserDto | null = null;
+    static #initialized = false;
 
-        const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/');
-
-        const jsonPayload = decodeURIComponent(atob(base64).split('').map((c) => 
-        {
-            return '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2);
-        }).join(''));
-
-        return JSON.parse(jsonPayload);
-    }
-
-    /**
-     * Aktualizuje stav UI podle přihlášení
-     */
-    static updateSigninStatus(): void 
-    {
-        const idToken = sessionStorage.getItem('idToken');
-
-        const userRaw = sessionStorage.getItem("user");
-        
-        // Pokud nemáme data, odhlásíme a končíme
-        if (!idToken || !userRaw) 
-        {
-            JourneyWebSecurity.signOut();
-
+    static initialize(): void {
+        if (JourneyWebSecurity.#initialized) {
             return;
         }
 
-        try
-        {
-            const dataAsObject = JSON.parse(userRaw);
+        JourneyWebSecurity.#initialized = true;
 
-            if (!dataAsObject || !dataAsObject.name) 
-            {
-                console.error("Security Error: Uživatelská data jsou neúplná nebo poškozená.", { dataAsObject });
-
-                JourneyWebSecurity.signOut();
-
-                return;
+        onAuthStateChanged(
+            auth,
+            (user: FirebaseUser | null) => {
+                void JourneyWebSecurity.updateSigninStatus(user);
+            },
+            (error: Error) => {
+                console.error("Chyba při ověřování přihlášení Firebase:", error);
+                JourneyWebSecurity.#currentUserProfile = null;
+                JourneyWebSecurity.enableOrDisableAdminSections();
+                JourneyWebSecurity.#showAuthenticationError(
+                    "Stav přihlášení se nepodařilo ověřit."
+                );
             }
-            
-            const userDto = new UserDto(
-                dataAsObject.name, 
-                dataAsObject.email, 
-                dataAsObject.pictureUrl, 
-                dataAsObject.createdAt, 
-                dataAsObject.roles
+        );
+
+        if (typeof google === "undefined") {
+            console.error("Google Identity Services nejsou dostupné.");
+            JourneyWebSecurity.#showAuthenticationError(
+                "Přihlášení přes Google není momentálně dostupné."
             );
-
-            // Tvůj původní check: Reagujeme, jen pokud má uživatel jméno
-            const signinButton = document.getElementById('google-login-button');
-
-            if (!signinButton) return;
-
-            // Uložíme jméno pro ostatní části webu
-            sessionStorage.setItem('userTitle', userDto.name);
-
-            JourneyWebSecurity.renderUserInterface(signinButton, userDto);
+            return;
         }
-        catch (error) {
-            // Zachytíme případ, kdy JSON.parse úplně selže (nevalidní JSON)
-            console.error("Security Error: Selhalo parsování uživatelských dat.", error);
 
-            JourneyWebSecurity.signOut();
+        google.accounts.id.initialize({
+            client_id: "956516295528-c2pd3qrkaac71ace0qh7hgqkfm1pljir.apps.googleusercontent.com",
+            callback: JourneyWebSecurity.handleCredentialResponse
+        });
+
+        if (!auth.currentUser) {
+            JourneyWebSecurity.#renderSignInButton();
         }
     }
 
-    /**
-     * Callback pro Google login
-     */
-    static async handleCredentialResponse(response: any): Promise<void> {
-        const idToken = response.credential;
-        sessionStorage.setItem('idToken', idToken);
-
-        const userObject = JourneyWebSecurity.parseJwt(idToken);
-
-        if (userObject) {
-            const userDto = await JourneyWebSecurity.ensureUserAsync(userObject);
-            sessionStorage.setItem('user', JSON.stringify(userDto));
-            JourneyWebSecurity.updateSigninStatus();
+    static async handleCredentialResponse(
+        response: GoogleCredentialResponse
+    ): Promise<void> {
+        if (!response?.credential) {
+            JourneyWebSecurity.#showAuthenticationError(
+                "Google nepředal přihlašovací údaj."
+            );
+            return;
         }
-    }
 
-    /**
-     * Odhlášení
-     */
-    static signOut(): void {
-        sessionStorage.removeItem('idToken');
-        sessionStorage.removeItem('user');
-        sessionStorage.removeItem('userTitle');
-
-        JourneyWebSecurity.enableOrDisableAdminSections();
-
-        if (typeof google !== 'undefined') {
-            google.accounts.id.disableAutoSelect();
-            google.accounts.id.renderButton(
-                document.getElementById('google-login-button'),
-                { theme: 'outline', size: 'large' }
+        try {
+            await setPersistence(auth, browserSessionPersistence);
+            const credential = GoogleAuthProvider.credential(response.credential);
+            await signInWithCredential(auth, credential);
+        } catch (error) {
+            console.error("Přihlášení přes Firebase Authentication selhalo:", error);
+            JourneyWebSecurity.#showAuthenticationError(
+                "Přihlášení se nezdařilo. Zkuste to prosím znovu."
             );
         }
     }
 
-    /**
-     * Skryje/zobrazí admin sekce podle role
-     */
+    static async signOut(): Promise<void> {
+        try {
+            await firebaseSignOut(auth);
+            if (typeof google !== "undefined") {
+                google.accounts.id.disableAutoSelect();
+            }
+        } catch (error) {
+            console.error("Odhlášení z Firebase Authentication selhalo:", error);
+            JourneyWebSecurity.#showAuthenticationError(
+                "Odhlášení se nezdařilo."
+            );
+        }
+    }
+
+    static isAdmin(): boolean {
+        return Boolean(
+            auth.currentUser &&
+            JourneyWebSecurity.#currentUserProfile?.roles?.includes("admin")
+        );
+    }
+
     static enableOrDisableAdminSections(): void {
-        const idToken = sessionStorage.getItem('idToken');
-        const userRaw = sessionStorage.getItem("user");
-        const userDto: UserDto | null = userRaw ? JSON.parse(userRaw) : null;
+        const isAdmin = JourneyWebSecurity.isAdmin();
 
-        const isAdmin = idToken && userDto?.roles?.includes("admin");
-        const adminSections = document.querySelectorAll(".admin-section");
-
-        adminSections.forEach((item) => {
-            const element = item as HTMLElement;
-            if (!isAdmin) {
-                element.classList.add("hidden");
-            } else {
-                element.classList.remove("hidden");
-            }
+        document.querySelectorAll(".admin-section").forEach((item) => {
+            item.classList.toggle("hidden", !isAdmin);
         });
     }
 
-    /**
-     * Ověří/vytvoří uživatele v DB a vrátí DTO
-     */
-    static async ensureUserAsync(userObject: GoogleJwtPayload): Promise<UserDto> {
-        const userRef = doc(db, "users", userObject.sub);
+    static async updateSigninStatus(user: FirebaseUser | null): Promise<void> {
+        const signinContainer = document.getElementById("google-login-button");
+        JourneyWebSecurity.#currentUserProfile = null;
+        JourneyWebSecurity.enableOrDisableAdminSections();
+
+        if (!user) {
+            if (signinContainer) {
+                JourneyWebSecurity.#renderSignInButton();
+            }
+            return;
+        }
+
+        if (signinContainer) {
+            signinContainer.textContent = "Načítám profil…";
+        }
+
+        try {
+            const userProfile = await JourneyWebSecurity.ensureUserAsync(user);
+
+            if (auth.currentUser?.uid !== user.uid) {
+                return;
+            }
+
+            JourneyWebSecurity.#currentUserProfile = userProfile;
+
+            if (signinContainer) {
+                JourneyWebSecurity.#renderUserInterface(signinContainer, userProfile);
+            }
+
+            JourneyWebSecurity.enableOrDisableAdminSections();
+        } catch (error) {
+            console.error("Nepodařilo se načíst profil uživatele:", error);
+
+            if (auth.currentUser?.uid === user.uid) {
+                JourneyWebSecurity.#currentUserProfile = null;
+                JourneyWebSecurity.enableOrDisableAdminSections();
+
+                if (signinContainer) {
+                    signinContainer.textContent =
+                        "Přihlášení proběhlo, ale profil nelze načíst.";
+                }
+            }
+        }
+    }
+
+    static async ensureUserAsync(firebaseUser: FirebaseUser): Promise<UserDto> {
+        const userRef = doc(db, "users", firebaseUser.uid);
         const userSnap = await getDoc(userRef);
 
         if (!userSnap.exists()) {
@@ -159,73 +167,139 @@ export class JourneyWebSecurity {
             const roles = ["reader"];
 
             await setDoc(userRef, {
-                email: userObject.email,
-                name: userObject.name,
-                picture: userObject.picture ?? null,
-                roles: roles,
+                email: firebaseUser.email ?? "",
+                name: firebaseUser.displayName ?? firebaseUser.email ?? "Uživatel",
+                picture: firebaseUser.photoURL,
+                roles,
                 createdAt: Timestamp.fromDate(createdAt)
             });
 
-            return new UserDto(userObject.name, userObject.email, userObject.picture ?? "", createdAt, roles);
-        } else {
-            const userData = userSnap.data();
-            // Firestore vrací datum jako Timestamp, musíme ho převést na Date pro DTO
-            const createdAt = userData.createdAt instanceof Timestamp 
-                ? userData.createdAt.toDate() 
-                : new Date(userData.createdAt);
-
             return new UserDto(
-                userData.name, 
-                userData.email, 
-                userData.picture, 
-                createdAt, 
-                userData.roles
+                firebaseUser.displayName ?? firebaseUser.email ?? "Uživatel",
+                firebaseUser.email ?? "",
+                firebaseUser.photoURL ?? "",
+                createdAt,
+                roles
             );
         }
+
+        const userData = userSnap.data();
+
+        if (
+            !Array.isArray(userData.roles) ||
+            !userData.roles.every((role: unknown) => typeof role === "string")
+        ) {
+            throw new Error("Uživatelský profil obsahuje neplatné role.");
+        }
+
+        const createdAt = userData.createdAt instanceof Timestamp
+            ? userData.createdAt.toDate()
+            : new Date(userData.createdAt);
+
+        return new UserDto(
+            typeof userData.name === "string"
+                ? userData.name
+                : firebaseUser.displayName ?? firebaseUser.email ?? "Uživatel",
+            typeof userData.email === "string"
+                ? userData.email
+                : firebaseUser.email ?? "",
+            typeof userData.picture === "string"
+                ? userData.picture
+                : firebaseUser.photoURL ?? "",
+            createdAt,
+            userData.roles
+        );
     }
 
-    private static renderUserInterface(container: HTMLElement, user: UserDto): void 
-    {
-        const userPhoto = user.pictureUrl
-            ? `<img id="user-photo" src="${user.pictureUrl}" alt="Profil" style="width: 32px; height: 32px; border-radius: 20%; margin-right: 10px;">`
-            : "";
+    static #renderUserInterface(container: HTMLElement, user: UserDto): void {
+        const wrapper = document.createElement("div");
+        wrapper.style.display = "flex";
+        wrapper.style.flexDirection = "column";
+        wrapper.style.alignItems = "flex-end";
 
-        const userTitle = user.roles?.includes("admin") ? `${user.name} (admin)` : user.name;
+        const identity = document.createElement("div");
+        identity.style.display = "flex";
+        identity.style.alignItems = "center";
+        identity.style.width = "100%";
+        identity.style.marginBottom = "10px";
 
-        container.innerHTML = `
-            <div style='display: flex; flex-direction: column; align-items: flex-end;'>
-                <div style='display: flex; align-items: center; width: 100%; margin-bottom: 10px;'>
-                    ${userPhoto}
-                    <div>${userTitle}</div>
-                </div>
-                <button id='logout-button' style='align-self: flex-end;'>Odhlásit se</button>
-            </div>
-        `;
+        if (user.pictureUrl) {
+            const photo = document.createElement("img");
+            photo.id = "user-photo";
+            photo.src = user.pictureUrl;
+            photo.alt = "Profil";
+            photo.width = 32;
+            photo.height = 32;
+            photo.style.borderRadius = "20%";
+            photo.style.marginRight = "10px";
+            identity.appendChild(photo);
+        }
 
-        document.getElementById('logout-button')?.addEventListener("click", () => JourneyWebSecurity.signOut());
+        const title = document.createElement("div");
+        title.textContent = JourneyWebSecurity.isAdmin()
+            ? `${user.name} (admin)`
+            : user.name;
+        identity.appendChild(title);
+        wrapper.appendChild(identity);
 
-        JourneyWebSecurity.enableOrDisableAdminSections();
+        const logoutButton = document.createElement("button");
+        logoutButton.id = "logout-button";
+        logoutButton.textContent = "Odhlásit se";
+        logoutButton.style.alignSelf = "flex-end";
+        logoutButton.addEventListener("click", () => {
+            void JourneyWebSecurity.signOut();
+        });
+        wrapper.appendChild(logoutButton);
+
+        container.replaceChildren(wrapper);
+    }
+
+    static #renderSignInButton(): void {
+        const container = document.getElementById("google-login-button");
+
+        if (!container) {
+            return;
+        }
+
+        container.replaceChildren();
+
+        if (typeof google === "undefined") {
+            container.textContent = "Přihlášení přes Google není dostupné.";
+            return;
+        }
+
+        google.accounts.id.renderButton(container, {
+            theme: "outline",
+            size: "large"
+        });
+    }
+
+    static #showAuthenticationError(message: string): void {
+        const container = document.getElementById("google-login-button");
+
+        if (!container) {
+            return;
+        }
+
+        const errorMessage = document.createElement("p");
+        errorMessage.textContent = message;
+        container.replaceChildren(errorMessage);
+
+        if (typeof google !== "undefined" && !auth.currentUser) {
+            google.accounts.id.renderButton(container, {
+                theme: "outline",
+                size: "large"
+            });
+        }
     }
 }
 
-// Inicializace po načtení DOMu
-document.addEventListener("DOMContentLoaded", () => {
-    JourneyWebSecurity.enableOrDisableAdminSections();
+const initializeJourneyWebSecurity = (): void => {
+    JourneyWebSecurity.initialize();
+};
 
-    if (typeof google !== 'undefined') {
-        google.accounts.id.initialize({
-            client_id: "956516295528-c2pd3qrkaac71ace0qh7hgqkfm1pljir.apps.googleusercontent.com",
-            callback: JourneyWebSecurity.handleCredentialResponse
-        });
-
-        const idToken = sessionStorage.getItem("idToken");
-        if (idToken) {
-            JourneyWebSecurity.updateSigninStatus();
-        } else {
-            const btn = document.getElementById("google-login-button");
-            if (btn) {
-                google.accounts.id.renderButton(btn, { theme: "outline", size: "large" });
-            }
-        }
-    }
-});
+if (document.readyState === "complete") {
+    initializeJourneyWebSecurity();
+} else {
+    window.addEventListener("load", initializeJourneyWebSecurity, { once: true });
+}

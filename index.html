@@ -134,18 +134,7 @@
    </body>
 
    <script type="module">
-      import { JourneyWebSecurity } from "./scripts/typescript/components/JourneyWebSecurity.js"
       import { JourneyWeb } from "./scripts/journey-web.js"
-
-      document.addEventListener("DOMContentLoaded", () => 
-      {
-         const idToken = sessionStorage.getItem("idToken");
-      
-         if (idToken) 
-         {
-            JourneyWebSecurity.updateSigninStatus();
-         }
-      });
 
       document.getElementById("journeys-view-switcher").addEventListener("click", async (event) => 
       {
